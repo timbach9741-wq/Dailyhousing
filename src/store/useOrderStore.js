@@ -32,12 +32,15 @@ export const useOrderStore = create((set, get) => ({
     // 비회원 주문 조회 (주문번호 + 연락처)
     fetchGuestOrder: async (orderId, phone) => {
         try {
-            const docRef = doc(db, 'orders', orderId);
+            // 주문번호는 대문자로 생성되므로 소문자 입력도 허용
+            const docRef = doc(db, 'orders', orderId.toUpperCase());
             const snap = await getDoc(docRef);
             if (!snap.exists()) return { success: false, error: '일치하는 주문 내역이 없습니다.' };
 
             const data = snap.data();
-            if (data.phone !== phone) return { success: false, error: '일치하는 주문 내역이 없습니다.' };
+            // 하이픈·공백 유무와 상관없이 숫자만 비교 (주문 시 입력 형식 그대로 저장되기 때문)
+            const digitsOnly = (v) => String(v || '').replace(/[^0-9]/g, '');
+            if (digitsOnly(data.phone) !== digitsOnly(phone)) return { success: false, error: '일치하는 주문 내역이 없습니다.' };
 
             const list = [{ firestoreId: snap.id, ...data }];
 
@@ -64,7 +67,9 @@ export const useOrderStore = create((set, get) => ({
         }
     },
 
-    addOrder: async (cartItems, totalAmount, uid, userInfo = {}, taxInvoiceInfo = null) => {
+    addOrder: async (cartItems, totalAmount, uid, userInfo = {}, taxInvoiceInfo = null, paymentMethod = 'card') => {
+        // 무통장 입금은 입금 확인 전이므로 '입금대기'로 저장 (관리자가 입금확인 버튼으로 결제완료 처리)
+        const isBankTransfer = paymentMethod === 'bank_transfer';
         const isGuest = !uid || uid === 'guest';
         const guestId = isGuest ? `guest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}` : uid;
 
@@ -82,8 +87,9 @@ export const useOrderStore = create((set, get) => ({
         const newOrder = {
             orderId: generatedOrderId,
             date: now.toISOString(),
-            status: 'PAID',
-            statusLabel: '결제완료',
+            status: isBankTransfer ? 'PENDING' : 'PAID',
+            statusLabel: isBankTransfer ? '입금대기' : '결제완료',
+            paymentMethod: isBankTransfer ? 'bank_transfer' : 'card',
             totalPrice: totalAmount,
             trackingPrefix: '배송준비',
             uid: guestId,

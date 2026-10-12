@@ -6,7 +6,7 @@ import { useExternalOrderStore } from '../store/useExternalOrderStore';
 /* ── 기본 데이터 ── */
 const defaultSupplier = {
     name: '데일리하우징 (Daily Housing)',
-    bizNo: '',
+    bizNo: '361-28-01723',
     contact: '031-409-5556',
     address: ''
 };
@@ -60,10 +60,17 @@ const PurchaseOrderForm = ({ order, onClose, onComplete, savedData, onSave }) =>
         return `DH-${todayShort()}-${String(Math.floor(Math.random() * 900) + 100)}`;
     });
 
+    /* ── 금액 표시 여부 (외주처·공급사에 보낼 때는 기본으로 숨김) ── */
+    const [showPrice, setShowPrice] = useState(false);
+
     /* ── 공급자 (데일리하우징) ── */
     const [supplier, setSupplier] = useState(() => {
-        if (savedData?.supplier) return savedData.supplier;
-        return { ...defaultSupplier, bizNo: order?.orderId || '-' };
+        // 예전 버전은 사업자등록번호 칸에 주문번호를 넣어 저장했으므로, 번호 형식(000-00-00000)이 아니면 실제 번호로 교체
+        if (savedData?.supplier) {
+            const isBizNo = /^\d{3}-\d{2}-\d{5}$/.test(savedData.supplier.bizNo || '');
+            return isBizNo ? savedData.supplier : { ...savedData.supplier, bizNo: defaultSupplier.bizNo };
+        }
+        return { ...defaultSupplier };
     });
 
     /* ── 수신처 (외주처/공급사) ── */
@@ -305,7 +312,9 @@ ${printContents}
         ws.addRow([]);
 
         /* 품목 테이블 헤더 */
-        const itemHeaderRow = ws.addRow(['번호', '품명', '코드번호', '수량', '단위', '단가', '총액', '비고']);
+        const itemHeaderRow = ws.addRow(showPrice
+            ? ['번호', '품명', '코드번호', '수량', '단위', '단가', '총액', '비고']
+            : ['번호', '품명', '코드번호', '수량', '단위', '비고']);
         itemHeaderRow.eachCell(cell => {
             cell.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 };
             cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1A1A2E' } };
@@ -317,7 +326,9 @@ ${printContents}
         /* 품목 데이터 */
         items.forEach((it, i) => {
             const detailText = it.detail ? `\n[ ${it.detail} ]` : '';
-            const row = ws.addRow([i + 1, `${it.name}${detailText}`, it.model, Number(it.qty) || 0, it.unit, Number(it.unitPrice) || 0, itemTotal(it), it.memo]);
+            const row = ws.addRow(showPrice
+                ? [i + 1, `${it.name}${detailText}`, it.model, Number(it.qty) || 0, it.unit, Number(it.unitPrice) || 0, itemTotal(it), it.memo]
+                : [i + 1, `${it.name}${detailText}`, it.model, Number(it.qty) || 0, it.unit, it.memo]);
             row.height = 36;
             row.eachCell(cell => {
                 cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
@@ -334,14 +345,16 @@ ${printContents}
             }
         });
 
-        /* 합계 총액 */
-        const grandTotal = items.reduce((s, it) => s + itemTotal(it), 0);
-        const totalRow = ws.addRow(['', '', '', '', '', '합계', grandTotal, '']);
-        totalRow.eachCell(cell => {
-            cell.font = { bold: true, size: 10 };
-            cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
-            cell.alignment = { horizontal: 'center', vertical: 'middle' };
-        });
+        /* 합계 총액 (금액 표시할 때만) */
+        if (showPrice) {
+            const grandTotal = items.reduce((s, it) => s + itemTotal(it), 0);
+            const totalRow = ws.addRow(['', '', '', '', '', '합계', grandTotal, '']);
+            totalRow.eachCell(cell => {
+                cell.font = { bold: true, size: 10 };
+                cell.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+            });
+        }
 
         /* 배송 정보 */
         ws.addRow([]);
@@ -478,7 +491,7 @@ ${printContents}
                         <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '24px' }}>
                             <thead>
                                 <tr>
-                                    {['번호', '품명', '코드번호', '수량', '단위', '단가', '총액', '비고'].map(h => (
+                                    {(showPrice ? ['번호', '품명', '코드번호', '수량', '단위', '단가', '총액', '비고'] : ['번호', '품명', '코드번호', '수량', '단위', '비고']).map(h => (
                                         <th key={h} style={itemThStyle}>{h}</th>
                                     ))}
                                 </tr>
@@ -495,17 +508,19 @@ ${printContents}
                                             <td style={{ ...itemTdStyle, textAlign: 'center', width: '16%' }}>{it.model || '-'}</td>
                                             <td style={{ ...itemTdStyle, textAlign: 'center', width: '8%' }}>{fmt(it.qty)}</td>
                                             <td style={{ ...itemTdStyle, textAlign: 'center', width: '8%' }}>{it.unit}</td>
-                                            <td style={{ ...itemTdStyle, textAlign: 'right', width: '11%' }}>{fmt(it.unitPrice)}</td>
-                                            <td style={{ ...itemTdStyle, textAlign: 'right', width: '12%' }}>{fmt(itemTotal(it))}</td>
+                                            {showPrice && <td style={{ ...itemTdStyle, textAlign: 'right', width: '11%' }}>{fmt(it.unitPrice)}</td>}
+                                            {showPrice && <td style={{ ...itemTdStyle, textAlign: 'right', width: '12%' }}>{fmt(itemTotal(it))}</td>}
                                             <td style={{ ...itemTdStyle, textAlign: 'left', width: '12%' }}>{it.memo || ''}</td>
                                         </tr>
                                     );
                                 })}
+                                {showPrice && (
                                 <tr>
                                     <td colSpan="6" style={{ ...itemTdStyle, textAlign: 'right', fontWeight: '700', background: '#f4f6f8' }}>합계</td>
                                     <td style={{ ...itemTdStyle, textAlign: 'right', fontWeight: '700', background: '#f4f6f8' }}>{fmt(items.reduce((s, it) => s + itemTotal(it), 0))}</td>
                                     <td style={{ ...itemTdStyle, background: '#f4f6f8' }}></td>
                                 </tr>
+                                )}
                             </tbody>
                         </table>
 
@@ -735,9 +750,15 @@ ${printContents}
                                     </div>
                                 </div>
                             ))}
-                            <div className="flex justify-end pt-1">
+                            <div className="flex items-center justify-between pt-1">
+                                <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                    <input type="checkbox" checked={showPrice} onChange={e => setShowPrice(e.target.checked)} className="accent-amber-500" />
+                                    발주서에 금액(단가·총액·합계) 표시
+                                </label>
+                                <span>
                                 <span className="text-xs text-slate-400 mr-2">합계 총액</span>
                                 <span className="text-sm text-emerald-400 font-bold">₩{fmt(items.reduce((s, it) => s + itemTotal(it), 0))}</span>
+                                </span>
                             </div>
                         </div>
                     </div>

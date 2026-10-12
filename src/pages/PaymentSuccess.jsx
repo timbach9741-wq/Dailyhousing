@@ -106,7 +106,7 @@ export default function PaymentSuccess() {
                 } catch { /* 세금계산서 정보 없음 */ }
 
                 // 주문 DB 생성
-                const finalOrderId = await addOrder(items, parseInt(amount), user?.uid || 'guest', checkoutUser, taxInvoiceInfo);
+                const finalOrderId = await addOrder(items, parseInt(amount), user?.uid || 'guest', checkoutUser, taxInvoiceInfo, paymentKey === 'bank_transfer' ? 'bank_transfer' : 'card');
 
                 // 영수증 UI용 데이터 세팅
                 setReceiptData({

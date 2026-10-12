@@ -87,7 +87,7 @@ export const getAdminStats = async () => {
         const orders = snap.docs.map(d => d.data());
 
         const totalOrders = orders.length;
-        const pendingOrders = orders.filter(o => o.status === 'PAID' || o.status === 'PREPARING' || o.status === 'pending' || o.status === 'processing').length;
+        const pendingOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'PAID' || o.status === 'PREPARING' || o.status === 'pending' || o.status === 'processing').length;
         const completedOrders = orders.filter(o => o.status === 'DELIVERED' || o.status === 'completed').length;
         const totalRevenue = orders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
 

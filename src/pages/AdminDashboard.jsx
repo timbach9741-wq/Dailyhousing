@@ -38,7 +38,9 @@ const filterByDateRange = (orders, range) => {
     return orders.filter(o => o.date && new Date(o.date) >= start);
 };
 
-const calcRevenueStats = (orders, products) => {
+const calcRevenueStats = (allOrders, products) => {
+    // 입금 전(입금대기)·취소된 주문은 매출에서 제외
+    const orders = allOrders.filter(o => o.status !== 'PENDING' && o.status !== 'CANCELED');
     if (!orders.length) return { daily: 0, weekly: 0, monthly: 0, yearly: 0, avgDaily: 0, avgMonthly: 0, profitDaily: 0, profitWeekly: 0, profitMonthly: 0, profitYearly: 0 };
     const now = new Date();
     const today = filterByDateRange(orders, 'today');
@@ -47,7 +49,9 @@ const calcRevenueStats = (orders, products) => {
     const year = filterByDateRange(orders, 'year');
     // 결제금액(totalPrice)은 부가세 10%가 포함된 금액이므로, 매출/수익 집계에서는 부가세를 뺀 순매출 기준으로 계산
     const excludeVat = (amount) => (amount || 0) / 1.1;
-    const sum = (arr) => arr.reduce((s, o) => s + excludeVat(o.totalPrice), 0);
+    const sum = (arr) => Math.round(arr.reduce((s, o) => s + excludeVat(o.totalPrice), 0));
+    // 실제 입금액(부가세 포함) — 부가세 = 입금액 - 순매출 (나중에 신고·납부할 금액)
+    const gross = (arr) => arr.reduce((s, o) => s + (o.totalPrice || 0), 0);
 
     // 수익 계산: 순매출(부가세 제외) - (매입가 × 수량)
     const productMap = {};
@@ -85,7 +89,11 @@ const calcRevenueStats = (orders, products) => {
         profitDaily: calcProfit(today),
         profitWeekly: calcProfit(week),
         profitMonthly: calcProfit(month),
-        profitYearly: calcProfit(year)
+        profitYearly: calcProfit(year),
+        grossDaily: gross(today),
+        grossWeekly: gross(week),
+        grossMonthly: gross(month),
+        grossYearly: gross(year)
     };
 };
 
@@ -121,6 +129,7 @@ const AdminDashboard = () => {
     const [productSaving, setProductSaving] = useState(false);
     const [productCategory, setProductCategory] = useState('all');
     const [productBrand, setProductBrand] = useState('all');
+    const [productPage, setProductPage] = useState(1);
     const [newProductModal, setNewProductModal] = useState(false);
     const [adjustStockModal, setAdjustStockModal] = useState(null); // { product, type: 'in' | 'out', amount: '' }
     const [newProduct, setNewProduct] = useState({
@@ -367,7 +376,7 @@ const AdminDashboard = () => {
     const dateFilteredOrders = useMemo(() => filterByDateRange(processedOrders, dateFilter), [processedOrders, dateFilter]);
     const filteredOrders = dateFilteredOrders.filter(order => {
         if (orderFilter === 'all') return true;
-        if (orderFilter === 'pending') return ['pending', 'processing', 'PAID', 'PREPARING'].includes(order.status);
+        if (orderFilter === 'pending') return ['PENDING', 'pending', 'processing', 'PAID', 'PREPARING'].includes(order.status);
         if (orderFilter === 'completed') return ['completed', 'DELIVERED'].includes(order.status);
         return true;
     });
@@ -437,12 +446,20 @@ const AdminDashboard = () => {
         // 카테고리 필터
         if (productCategory !== 'all' && p.subCategory !== productCategory) return false;
         // 검색어 필터
+        // 검색어 필터: 대소문자·띄어쓰기·하이픈 무시, 여러 단어는 모두 포함해야 일치 (예: "에디톤 6950")
         if (!productSearch.trim()) return true;
-        const q = productSearch.toLowerCase();
-        return (p.title || '').toLowerCase().includes(q) ||
-            (p.model_id || '').toLowerCase().includes(q) ||
-            (p.subCategory || '').toLowerCase().includes(q);
+        const norm = (v) => String(v || '').toLowerCase().replace(/[\s\-_]/g, '');
+        const haystack = [p.title, p.model_id, p.brand, p.subCategory, p.category].map(norm).join('|');
+        return productSearch.trim().split(/\s+/).every(word => haystack.includes(norm(word)));
     });
+
+    // 제품 목록 페이지 나누기 (한 페이지 50개)
+    const PRODUCTS_PER_PAGE = 50;
+    const productPageCount = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
+    const currentProductPage = Math.min(productPage, productPageCount);
+    const pagedProducts = filteredProducts.slice((currentProductPage - 1) * PRODUCTS_PER_PAGE, currentProductPage * PRODUCTS_PER_PAGE);
+    // 검색어·브랜드·카테고리가 바뀌면 첫 페이지로
+    useEffect(() => { setProductPage(1); }, [productSearch, productBrand, productCategory]);
 
     // 카테고리별 제품 수 (선택된 브랜드 기준)
     const categoryCount = useMemo(() => {
@@ -804,6 +821,29 @@ const AdminDashboard = () => {
         }
     };
 
+    // 무통장 입금 확인 처리: 입금대기 ↔ 결제완료
+    const handleToggleDeposit = async (order) => {
+        const toPaid = order.status === 'PENDING';
+        const msg = toPaid
+            ? `주문번호 ${order.id}의 입금을 확인하셨나요?\n[결제완료]로 바꾸고 매출에 포함합니다.`
+            : `주문번호 ${order.id}를 [입금대기]로 되돌릴까요?\n매출에서 빠집니다.`;
+        if (!window.confirm(msg)) return;
+        const next = toPaid
+            ? { status: 'PAID', statusLabel: '결제완료' }
+            : { status: 'PENDING', statusLabel: '입금대기' };
+        try {
+            const result = await saveOrder(order.id, { ...order, ...next });
+            if (!result?.success) throw new Error(result?.message);
+            setProcessedOrders(prev => prev.map(o => (o.id === order.id ? { ...o, ...next } : o)));
+            // 상단 카드·최근 활동도 바뀐 상태로 다시 불러오기
+            getAdminStats().then(setStats).catch(() => {});
+            addToast(toPaid ? '입금 확인 처리되었습니다.' : '입금대기로 되돌렸습니다.', 'success');
+        } catch (error) {
+            console.error('입금 상태 변경 오류:', error);
+            addToast('입금 상태 변경 중 오류가 발생했습니다.', 'error');
+        }
+    };
+
     const handleCancelOrder = async (order) => {
         if (order.status === 'CANCELED') {
             addToast('이미 취소된 주문입니다.', 'warning');
@@ -816,6 +856,7 @@ const AdminDashboard = () => {
             setProcessedOrders(prev => prev.map(o => 
                 o.id === order.id ? { ...o, status: 'CANCELED', statusLabel: '주문취소' } : o
             ));
+            getAdminStats().then(setStats).catch(() => {});
             addToast('주문이 정상적으로 취소되었습니다.', 'success');
         } catch (error) {
             console.error('취소 오류:', error);
@@ -1278,10 +1319,10 @@ const AdminDashboard = () => {
                     {/* 매출 카드 4개 */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                         {[
-                            { label: '오늘 매출', value: revenueStats.daily, count: revenueStats.todayCount, color: 'from-cyan-500 to-blue-600', icon: '📅' },
-                            { label: '이번 주 매출', value: revenueStats.weekly, count: revenueStats.weekCount, color: 'from-violet-500 to-purple-600', icon: '📆' },
-                            { label: '이번 달 매출', value: revenueStats.monthly, count: revenueStats.monthCount, color: 'from-amber-500 to-orange-600', icon: '🗓️' },
-                            { label: '올해 누적', value: revenueStats.yearly, count: revenueStats.yearCount, color: 'from-emerald-500 to-green-600', icon: '📊' },
+                            { label: '오늘 매출', value: revenueStats.daily, gross: revenueStats.grossDaily, count: revenueStats.todayCount, color: 'from-cyan-500 to-blue-600', icon: '📅' },
+                            { label: '이번 주 매출', value: revenueStats.weekly, gross: revenueStats.grossWeekly, count: revenueStats.weekCount, color: 'from-violet-500 to-purple-600', icon: '📆' },
+                            { label: '이번 달 매출', value: revenueStats.monthly, gross: revenueStats.grossMonthly, count: revenueStats.monthCount, color: 'from-amber-500 to-orange-600', icon: '🗓️' },
+                            { label: '올해 누적', value: revenueStats.yearly, gross: revenueStats.grossYearly, count: revenueStats.yearCount, color: 'from-emerald-500 to-green-600', icon: '📊' },
                         ].map((item, i) => (
                             <div key={i} className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/5 p-6">
                                 <div className={`absolute inset-0 bg-gradient-to-br ${item.color} opacity-10`}></div>
@@ -1289,6 +1330,8 @@ const AdminDashboard = () => {
                                     <span className="text-2xl block mb-3">{item.icon}</span>
                                     <p className="text-xs text-slate-400 font-medium">{item.label}</p>
                                     <p className="text-2xl font-black text-white mt-1">₩{item.value.toLocaleString()}</p>
+                                    <p className="text-xs text-slate-400 mt-2">입금액 <span className="text-slate-200">₩{(item.gross || 0).toLocaleString()}</span></p>
+                                    <p className="text-xs text-slate-400">부가세 <span className="text-amber-300">₩{Math.max(0, (item.gross || 0) - item.value).toLocaleString()}</span> <span className="text-slate-500">(신고·납부분)</span></p>
                                     <p className="text-xs text-slate-500 mt-1">{item.count}건 주문</p>
                                 </div>
                             </div>
@@ -1403,7 +1446,13 @@ const AdminDashboard = () => {
                                         if (sortedGroups.length === 0) return <p className="text-center text-slate-500 py-16">해당 조건의 주문 내역이 없습니다.</p>;
                                         return sortedGroups.map(([key, group]) => {
                                             const isExpanded = expandedCustomer[key] !== undefined ? expandedCustomer[key] : group.orders.some(o => !o.deliveryType);
-                                            const totalAmount = group.orders.reduce((s, o) => s + (o.totalAmount || o.items?.reduce((a, it) => a + ((it.price || 0) * (it.qty || it.quantity || 0)), 0) || 0), 0);
+                                            // 실제 결제금액(totalPrice, 부가세 포함) 우선. 없으면 상품합계 + 부가세 10% (결제화면과 같은 계산)
+                                            const orderAmount = (o) => {
+                                                if (o.totalPrice) return o.totalPrice;
+                                                const itemsSum = o.items?.reduce((a, it) => a + ((it.price || 0) * (it.qty || it.quantity || 0)), 0) || 0;
+                                                return itemsSum + Math.floor(itemsSum * 0.1);
+                                            };
+                                            const totalAmount = group.orders.reduce((s, o) => s + orderAmount(o), 0);
                                             const hasNeedApproval = group.orders.some(o => !o.deliveryType);
                                             const pendingCount = group.orders.filter(o => o.status === 'pending').length;
                                             return (
@@ -1445,7 +1494,13 @@ const AdminDashboard = () => {
                                                                             <div>
                                                                                 <div className="flex items-center gap-2">
                                                                                     <span className="text-xs font-mono text-slate-500">{order.id}</span>
-                                                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'pending' ? 'bg-amber-500/20 text-amber-500' : order.status === 'completed' ? 'bg-emerald-500/20 text-emerald-500' : 'bg-blue-500/20 text-blue-500'}`}>{order.status}</span>
+                                                                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${order.status === 'pending' || order.status === 'PENDING' ? 'bg-amber-500/20 text-amber-500' : order.status === 'completed' ? 'bg-emerald-500/20 text-emerald-500' : order.status === 'CANCELED' ? 'bg-red-500/20 text-red-400' : 'bg-blue-500/20 text-blue-500'}`}>{order.statusLabel || order.status}</span>
+                                                                                    {(order.status === 'PENDING' || order.status === 'PAID') && (
+                                                                                        <button
+                                                                                            onClick={() => handleToggleDeposit(order)}
+                                                                                            className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-all ${order.status === 'PENDING' ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/30' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'}`}
+                                                                                        >{order.status === 'PENDING' ? '✔ 입금확인' : '입금대기로 되돌리기'}</button>
+                                                                                    )}
                                                                                     <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-red-500/20 text-red-400">
                                                                                         📦 착불
                                                                                     </span>
@@ -1458,6 +1513,18 @@ const AdminDashboard = () => {
                                                                                         </span>
                                                                                     ))}
                                                                                 </div>
+                                                                                {(() => {
+                                                                                    const total = orderAmount(order);
+                                                                                    const supply = order.items?.reduce((a, it) => a + ((it.price || 0) * (it.qty || it.quantity || 0)), 0) || 0;
+                                                                                    const vat = total - supply;
+                                                                                    return (
+                                                                                        <p className="mt-1.5 text-xs text-slate-400">
+                                                                                            제품 <span className="text-slate-200">₩{supply.toLocaleString()}</span>
+                                                                                            {' + '}부가세(10%) <span className="text-slate-200">₩{vat.toLocaleString()}</span>
+                                                                                            {' = '}합계 <span className="text-emerald-400 font-bold">₩{total.toLocaleString()}</span>
+                                                                                        </p>
+                                                                                    );
+                                                                                })()}
                                                                             </div>
                                                                         </div>
                                                                         {/* 액션 버튼 */}
@@ -1739,7 +1806,7 @@ const AdminDashboard = () => {
                                 <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
                                 <input
                                     type="text"
-                                    placeholder="제품명, 모델코드 검색..."
+                                    placeholder="제품명 또는 코드명 검색 (예: PTT6950, 에디톤 6950)"
                                     value={productSearch}
                                     onChange={e => setProductSearch(e.target.value)}
                                     className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 text-sm"
@@ -2248,7 +2315,7 @@ const AdminDashboard = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-white/5">
-                                    {filteredProducts.slice(0, 50).map((product) => (
+                                    {pagedProducts.map((product) => (
                                         <tr key={product.id} className="hover:bg-white/5 transition-colors">
                                             <td className="px-6 py-4">
                                                 <div className="flex items-center gap-3">
@@ -2356,9 +2423,28 @@ const AdminDashboard = () => {
                                 </tbody>
                             </table>
                         </div>
-                        {filteredProducts.length > 50 && (
-                            <div className="px-6 py-4 border-t border-white/10 text-center text-slate-500 text-sm">
-                                검색으로 범위를 좁혀주세요 (현재 {filteredProducts.length}개 중 50개 표시)
+                        {productPageCount > 1 && (
+                            <div className="px-6 py-4 border-t border-white/10 flex flex-wrap items-center justify-center gap-2 text-sm">
+                                <button
+                                    onClick={() => setProductPage(currentProductPage - 1)}
+                                    disabled={currentProductPage === 1}
+                                    className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed"
+                                >이전</button>
+                                {Array.from({ length: productPageCount }, (_, i) => i + 1).map(n => (
+                                    <button
+                                        key={n}
+                                        onClick={() => setProductPage(n)}
+                                        className={`min-w-[36px] px-3 py-1.5 rounded-lg border font-bold ${n === currentProductPage ? 'bg-indigo-600/30 border-indigo-500/50 text-indigo-300' : 'bg-white/5 border-white/10 text-slate-400 hover:bg-white/10'}`}
+                                    >{n}</button>
+                                ))}
+                                <button
+                                    onClick={() => setProductPage(currentProductPage + 1)}
+                                    disabled={currentProductPage === productPageCount}
+                                    className="px-3 py-1.5 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed"
+                                >다음</button>
+                                <span className="w-full text-center text-slate-500 text-xs mt-1">
+                                    총 {filteredProducts.length}개 중 {(currentProductPage - 1) * PRODUCTS_PER_PAGE + 1}~{Math.min(currentProductPage * PRODUCTS_PER_PAGE, filteredProducts.length)}번째 표시
+                                </span>
                             </div>
                         )}
                         {filteredProducts.length === 0 && (
