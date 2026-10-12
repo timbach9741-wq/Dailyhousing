@@ -61,7 +61,7 @@ const PurchaseOrderForm = ({ order, onClose, onComplete, savedData, onSave }) =>
     });
 
     /* ── 금액 표시 여부 (외주처·공급사에 보낼 때는 기본으로 숨김) ── */
-    const [showPrice, setShowPrice] = useState(false);
+    const [showPrice, setShowPrice] = useState(!!savedData?.showPrice);
 
     /* ── 공급자 (데일리하우징) ── */
     const [supplier, setSupplier] = useState(() => {
@@ -163,7 +163,8 @@ const PurchaseOrderForm = ({ order, onClose, onComplete, savedData, onSave }) =>
                 receiver,
                 items,
                 memo,
-                sourceOrderId: order?.id || null,
+                showPrice,
+                sourceOrderId: order?.id || savedData?.sourceOrderId || null,
             });
             if (newId) setSavedId(newId);
             setSavedAt(new Date().toISOString());

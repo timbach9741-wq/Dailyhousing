@@ -821,6 +821,12 @@ const AdminDashboard = () => {
         }
     };
 
+    // 주문에서 발주서 열기: 저장된 발주서 목록을 먼저 불러와야 이어서 열 수 있음
+    const openPurchaseOrderForOrder = async (order) => {
+        await fetchPurchaseOrders();
+        setPurchaseOrderModal(order);
+    };
+
     // 무통장 입금 확인 처리: 입금대기 ↔ 결제완료
     const handleToggleDeposit = async (order) => {
         const toPaid = order.status === 'PENDING';
@@ -1541,7 +1547,7 @@ const AdminDashboard = () => {
                                                                             <button onClick={() => setTaxInvoiceModal({ type: 'cash_receipt', orderId: order.id, issued: !!order.cashReceiptIssued, user: { displayName: order.customer, email: order.vendorEmail } })} className={`p-2 rounded-lg border transition-all ${order.cashReceiptIssued ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-white/5 border-white/10 hover:bg-violet-500/20'}`} title={order.cashReceiptIssued ? '현금영수증 발급완료' : '현금영수증'}>
                                                                                 <span className={`material-symbols-outlined text-[16px] ${order.cashReceiptIssued ? 'text-emerald-400' : 'text-slate-400'}`}>{order.cashReceiptIssued ? 'task_alt' : 'request_quote'}</span>
                                                                             </button>
-                                                                            <button onClick={() => setPurchaseOrderModal(order)} className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-amber-500/20 transition-all" title="발주서 양식">
+                                                                            <button onClick={() => openPurchaseOrderForOrder(order)} className="p-2 rounded-lg bg-white/5 border border-white/10 hover:bg-amber-500/20 transition-all" title="발주서 양식">
                                                                                 <span className="material-symbols-outlined text-slate-400 text-[16px]">description</span>
                                                                             </button>
                                                                             {order.status !== 'CANCELED' && (
@@ -1640,7 +1646,7 @@ const AdminDashboard = () => {
                                             </td>
                                             <td className="px-6 md:px-8 py-4 text-center">
                                                 <button
-                                                    onClick={() => setPurchaseOrderModal(order)}
+                                                    onClick={() => openPurchaseOrderForOrder(order)}
                                                     className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-xs font-semibold hover:bg-amber-500/20 transition-all mx-auto"
                                                 >
                                                     <span className="material-symbols-outlined text-[14px]">description</span>
@@ -3766,7 +3772,10 @@ const AdminDashboard = () => {
             {purchaseOrderModal && (
                 <PurchaseOrderForm
                     order={(purchaseOrderModal === 'new' || purchaseOrderModal.__savedPO) ? null : purchaseOrderModal}
-                    savedData={purchaseOrderModal.__savedPO ? purchaseOrderModal : null}
+                    savedData={purchaseOrderModal.__savedPO
+                        ? purchaseOrderModal
+                        // 주문에서 열 때는 그 주문으로 저장해 둔 발주서가 있으면 이어서 불러오기
+                        : (purchaseOrderModal !== 'new' && purchaseOrders.find(po => po.sourceOrderId && po.sourceOrderId === purchaseOrderModal.id)) || null}
                     onSave={async (data) => {
                         try {
                             const newId = await savePurchaseOrder(data);
