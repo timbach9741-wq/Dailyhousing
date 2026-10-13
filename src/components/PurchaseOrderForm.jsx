@@ -7,7 +7,7 @@ import { useExternalOrderStore } from '../store/useExternalOrderStore';
 const defaultSupplier = {
     name: '데일리하우징 (Daily Housing)',
     bizNo: '361-28-01723',
-    contact: '031-409-5556',
+    contact: '010-2246-9509',
     address: ''
 };
 
@@ -17,7 +17,7 @@ const itemTotal = (it) => (Number(it.qty) || 0) * (Number(it.unitPrice) || 0);
 const emptyReceiver = {
     company: '', manager: '', contact: '',
     address: '', recipient: '', recipientPhone: '', siteManagerPhone: '',
-    desiredDate: '', unloadCondition: ''
+    desiredDate: '', desiredTime: '', unloadCondition: ''
 };
 
 /* ── 채널 라벨 ── */
@@ -363,7 +363,7 @@ ${printContents}
         dlv.font = { bold: true, size: 11 };
         ws.addRow(['', `배송지: ${receiver.address}`]);
         ws.addRow(['', `수령인: ${receiver.recipient} (${receiver.recipientPhone})`]);
-        ws.addRow(['', `납기희망일: ${receiver.desiredDate}`]);
+        ws.addRow(['', `납기희망일: ${receiver.desiredDate}${receiver.desiredTime ? `  (희망 배송시간: ${receiver.desiredTime})` : ''}`]);
         ws.addRow(['', `현장 관리인 연락처: ${receiver.siteManagerPhone || '없음'}`]);
         ws.addRow(['', `하차조건: ${receiver.unloadCondition}`]);
         ws.addRow([]);
@@ -539,10 +539,15 @@ ${printContents}
                                     <th style={thStyle}>현장 수령인</th>
                                     <td style={tdStyle}>{receiver.recipient || '-'} {receiver.recipientPhone ? `(${receiver.recipientPhone})` : ''}</td>
                                     <th style={thStyle}>납기희망일</th>
-                                    <td style={tdStyle}>{receiver.desiredDate || '-'}</td>
+                                    <td style={tdStyle}>
+                                        {receiver.desiredDate || '-'}
+                                        {receiver.desiredTime && (
+                                            <span style={{ marginLeft: '8px', color: '#555' }}>· 희망 배송시간 <strong style={{ color: '#1a1a2e' }}>{receiver.desiredTime}</strong></span>
+                                        )}
+                                    </td>
                                 </tr>
                                 <tr>
-                                    <th style={thStyle}>현장 관리인 연락처</th>
+                                    <th style={thStyle}>현장 관리인<br />연락처</th>
                                     <td style={tdStyle}>{receiver.siteManagerPhone || '-'}</td>
                                     <th style={thStyle}>하차 조건</th>
                                     <td style={tdStyle}>{receiver.unloadCondition || '-'}</td>
@@ -670,7 +675,8 @@ ${printContents}
                             <InputField label="현장 수령인" value={receiver.recipient} onChange={v => setReceiver(p => ({ ...p, recipient: v }))} />
                             <InputField label="수령인 연락처" value={receiver.recipientPhone} onChange={v => setReceiver(p => ({ ...p, recipientPhone: v }))} />
                             <InputField label="현장 관리인 연락처" value={receiver.siteManagerPhone} onChange={v => setReceiver(p => ({ ...p, siteManagerPhone: v }))} placeholder="010-0000-0000" />
-                            <InputField label="납기 희망일" value={receiver.desiredDate} onChange={v => setReceiver(p => ({ ...p, desiredDate: v }))} placeholder="2026-03-20 (오전 중)" />
+                            <InputField label="납기 희망일" value={receiver.desiredDate} onChange={v => setReceiver(p => ({ ...p, desiredDate: v }))} placeholder="2026-03-20" />
+                            <InputField label="희망 배송시간" value={receiver.desiredTime || ''} onChange={v => setReceiver(p => ({ ...p, desiredTime: v }))} placeholder="예) 오전 10시, 14:00~16:00" />
                             <InputField label="하차 조건" value={receiver.unloadCondition} onChange={v => setReceiver(p => ({ ...p, unloadCondition: v }))} placeholder="지게차 필요 / 엘리베이터 유" />
                         </div>
                     </div>
@@ -782,7 +788,7 @@ ${printContents}
 /* ── 스타일 상수 ── */
 const thStyle = { background: '#f4f6f8', width: '14%', border: '1px solid #d0d5dd', padding: '8px 10px', fontSize: '12px', fontWeight: '600', color: '#444', textAlign: 'center' };
 const tdStyle = { width: '36%', border: '1px solid #d0d5dd', padding: '8px 10px', fontSize: '12px' };
-const itemThStyle = { background: '#1a1a2e', color: '#fff', border: '1px solid #1a1a2e', padding: '10px', fontSize: '12px', fontWeight: '600', textAlign: 'center' };
+const itemThStyle = { background: '#1a1a2e', color: '#fff', border: '1px solid #1a1a2e', padding: '10px', fontSize: '12px', fontWeight: '600', textAlign: 'center', whiteSpace: 'nowrap' };
 const itemTdStyle = { border: '1px solid #d0d5dd', padding: '9px 10px', fontSize: '12px' };
 
 /* ── 공통 인풋 필드 ── */
