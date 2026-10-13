@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { useProductStore } from '../store/useProductStore';
 import { isVisibleProduct } from '../config/hiddenBrands';
+import { PRICE_INQUIRY_MODE, INQUIRY_PHONE, INQUIRY_KAKAO_URL } from '../config/priceInquiry';
 import { useCartStore } from '../store/useCartStore';
 import { useToastStore } from '../store/useToastStore';
 import { useAuthStore } from '../store/useAuthStore';
@@ -387,7 +388,12 @@ export default function FlooringProductDetailView() {
                         {/* 가격 정보 */}
                         <div className="flex flex-col gap-1.5 mb-6 pb-6 border-b border-slate-100">
                             <div className="flex items-baseline gap-2 w-full">
-                                {isAuthenticated ? (
+                                {PRICE_INQUIRY_MODE ? (
+                                    <div className="flex items-baseline gap-2">
+                                        <span className="text-[14px] text-[#888888] font-semibold mr-2">가격:</span>
+                                        <span className="text-[26px] md:text-[30px] font-black text-[#c8221f]">가격 문의</span>
+                                    </div>
+                                ) : isAuthenticated ? (
                                     <div className="flex items-baseline gap-2">
                                         <span className="text-[14px] text-[#888888] font-semibold mr-2">{product.priceLabel || '가격:'}</span>
                                         <span className={`text-[26px] md:text-[30px] font-black ${(product.price === 0 && product.brand !== 'LX Z:IN') ? 'text-slate-400' : 'text-[#222222]'}`}>
@@ -410,7 +416,9 @@ export default function FlooringProductDetailView() {
                                 )}
                             </div>
                             <p className="text-[13px] text-rose-600 font-bold bg-rose-50 w-fit px-3 py-1 rounded-md border border-rose-100 mt-1">
-                                {product.price !== 0
+                                {PRICE_INQUIRY_MODE
+                                    ? "※ 수량·현장 조건에 따라 가격이 달라집니다. 전화 또는 카카오톡으로 문의해 주세요."
+                                    : product.price !== 0
                                     ? "※ 부가세(VAT) 10% 별도 금액입니다."
                                     : (product.brand !== 'LX Z:IN'
                                         ? "※ 가격 확정 전 상품으로, 준비되는 대로 공개됩니다. 급하신 경우 전화로 문의 바랍니다."
@@ -502,7 +510,7 @@ export default function FlooringProductDetailView() {
                                                 <p className="text-[10px] text-slate-400 truncate mb-0.5">{item.subCategory}</p>
                                                 <p className="text-[12px] font-bold text-slate-800 truncate mb-1">{item.title}</p>
                                                 <p className="text-[13px] font-black text-[#c8221f]">
-                                                    {item.price?.toLocaleString()}원
+                                                    {PRICE_INQUIRY_MODE ? '가격 문의' : `${item.price?.toLocaleString()}원`}
                                                 </p>
                                             </div>
                                         </button>
@@ -512,7 +520,7 @@ export default function FlooringProductDetailView() {
                         )}
 
                         {/* 수량 선택 */}
-                        {product.price !== 0 && (() => {
+                        {!PRICE_INQUIRY_MODE && product.price !== 0 && (() => {
                             const unitInfo = getProductUnit(product);
                             const effectivePrice = product.price;
 
@@ -617,7 +625,26 @@ export default function FlooringProductDetailView() {
                         })()}
 
                         {/* 구매/장바구니 버튼 */}
-                        {(product.price === 0 && product.brand !== 'LX Z:IN') ? (
+                        {PRICE_INQUIRY_MODE ? (
+                            <div className="flex gap-2">
+                                <a
+                                    href={`tel:${INQUIRY_PHONE}`}
+                                    className="flex-1 py-3 bg-[#c8221f] text-white font-bold text-[13px] hover:bg-[#a51b18] transition-colors rounded-lg active:scale-[0.98] flex items-center justify-center gap-1.5"
+                                >
+                                    <span className="material-symbols-outlined text-[18px]">call</span>
+                                    전화 문의 {INQUIRY_PHONE}
+                                </a>
+                                <a
+                                    href={INQUIRY_KAKAO_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex-1 py-3 bg-[#FEE500] text-[#191919] font-bold text-[13px] hover:brightness-95 transition-colors rounded-lg active:scale-[0.98] flex items-center justify-center gap-1.5"
+                                >
+                                    <span className="material-symbols-outlined text-[18px]">chat</span>
+                                    카카오톡 문의
+                                </a>
+                            </div>
+                        ) : (product.price === 0 && product.brand !== 'LX Z:IN') ? (
                             <div className="flex items-center gap-2 py-3.5 px-4 bg-slate-50 border border-slate-200 rounded-lg">
                                 <span className="material-symbols-outlined text-[18px] text-slate-400">hourglass_top</span>
                                 <span className="text-[13px] font-bold text-slate-600">Coming Soon — 가격 준비 중인 상품입니다. 구매 문의는 전화로 부탁드립니다.</span>

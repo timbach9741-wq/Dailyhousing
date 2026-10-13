@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useProductStore } from '../store/useProductStore';
+import { PRICE_INQUIRY_MODE } from '../config/priceInquiry';
 import { isVisibleProduct } from '../config/hiddenBrands';
 import { useAuthStore } from '../store/useAuthStore';
 import { useState, useEffect } from 'react';
@@ -400,7 +401,9 @@ export default function Home() {
                                             <div className="flex justify-between items-center">
                                                 <span className="text-[11px] md:text-[12px] text-slate-500 font-medium">가격</span>
                                                 <div className="flex items-baseline gap-0.5">
-                                                    {isAuthenticated ? (
+                                                    {PRICE_INQUIRY_MODE ? (
+                                                        <span className="text-[12px] md:text-[13px] font-bold text-[#c8221f]">가격 문의</span>
+                                                    ) : isAuthenticated ? (
                                                         <span className={`text-[12px] md:text-[13px] font-bold ${(product.price === 0 && product.brand !== 'LX Z:IN') ? 'text-amber-600' : 'text-slate-900'}`}>
                                                             {product.price != null && product.price !== 0
                                                                 ? `${product.price.toLocaleString()}원`

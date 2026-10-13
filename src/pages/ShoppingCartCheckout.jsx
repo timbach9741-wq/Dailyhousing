@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCartStore, getEffectivePrice } from '../store/useCartStore';
 import { useAuthStore } from '../store/useAuthStore';
+import { PRICE_INQUIRY_MODE, INQUIRY_PHONE, INQUIRY_KAKAO_URL } from '../config/priceInquiry';
 import { formatOrderUnit } from '../services/adminService';
 import { verifyBusinessNumber } from '../services/businessVerifyService';
 import DaumPostcode from 'react-daum-postcode';
@@ -273,6 +274,30 @@ export default function ShoppingCartCheckout() {
             console.error('결제 요청 중단/에러:', error);
         }
     };
+
+    if (PRICE_INQUIRY_MODE) {
+        return (
+            <main className="flex-1 px-4 md:px-20 py-16 max-w-[720px] mx-auto w-full mb-20 text-center">
+                <span className="material-symbols-outlined text-[48px] text-[#c8221f]">support_agent</span>
+                <h1 className="text-2xl sm:text-3xl font-black mt-4 mb-3 tracking-tight">현재 온라인 주문은 문의로 받고 있습니다</h1>
+                <p className="text-slate-600 mb-8 leading-relaxed">
+                    자재 가격이 변동되어 가격을 다시 정리하고 있습니다.<br />
+                    필요하신 제품과 수량을 알려주시면 바로 견적을 안내해 드리겠습니다.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                    <a href={`tel:${INQUIRY_PHONE}`} className="px-6 py-3 bg-[#c8221f] text-white font-bold rounded-lg hover:bg-[#a51b18] transition-colors flex items-center justify-center gap-2">
+                        <span className="material-symbols-outlined text-[20px]">call</span>
+                        전화 문의 {INQUIRY_PHONE}
+                    </a>
+                    <a href={INQUIRY_KAKAO_URL} target="_blank" rel="noopener noreferrer" className="px-6 py-3 bg-[#FEE500] text-[#191919] font-bold rounded-lg hover:brightness-95 transition-colors flex items-center justify-center gap-2">
+                        <span className="material-symbols-outlined text-[20px]">chat</span>
+                        카카오톡 문의
+                    </a>
+                </div>
+                <Link to="/" className="inline-block mt-8 text-sm text-slate-500 hover:text-[#c8221f]">홈으로 돌아가기</Link>
+            </main>
+        );
+    }
 
     return (
         <main className="flex-1 px-3 sm:px-4 md:px-20 py-6 sm:py-8 max-w-[1280px] mx-auto w-full mb-12 sm:mb-20">
