@@ -1,9 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function CleaningSickBuilding() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <SEO
+        title="새집증후군 케어"
+        description="새 아파트·리모델링 후 유해물질로부터 가족의 호흡기를 지키는 데일리하우징 새집증후군 케어. 입주청소와 함께 진행 시 할인."
+        url="https://데일리하우징.kr/cleaning/sick-building/"
+        noindex
+      />
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 p-4 sticky top-0 z-50 transition-all">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <Link to="/cleaning" className="text-slate-600 hover:text-blue-600 flex items-center gap-1 font-bold transition-colors">

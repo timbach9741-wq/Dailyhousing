@@ -1,6 +1,7 @@
 import React from 'react';
 import { useParams, Navigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import SEO from '../components/SEO';
 import { Phone, Mail, Building, MapPin, ExternalLink, Download, Share2 } from 'lucide-react';
 
 const MobileBusinessCard = () => {
@@ -94,6 +95,12 @@ END:VCARD`;
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-0 sm:p-8 font-sans">
+      <SEO
+        title="모바일 명함"
+        description="데일리하우징 모바일 명함"
+        url={`https://데일리하우징.kr/card/${userId}/`}
+        noindex
+      />
       {/* 📱 모바일 디바이스 뷰에 맞춘 컨테이너 (트렌디한 젊은 느낌의 베젤리스 & 라운디드 룩) */}
       <div className="w-full h-full sm:h-auto max-w-[430px] bg-white sm:rounded-[40px] shadow-[0_30px_60px_-15px_rgba(0,0,0,0.1)] overflow-hidden relative pb-12 sm:border sm:border-slate-100">
         

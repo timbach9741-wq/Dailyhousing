@@ -1,9 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function CleaningAppliance() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <SEO
+        title="가전 분해 세척 (에어컨·세탁기)"
+        description="가전 속 찌든 곰팡이와 먼지를 분해 세척으로 제거하는 데일리하우징 가전 클리닝. 빌트인 가전 추가 케어 가능."
+        url="https://데일리하우징.kr/cleaning/appliance/"
+        noindex
+      />
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 p-4 sticky top-0 z-50 transition-all">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <Link to="/cleaning" className="text-slate-600 hover:text-blue-600 flex items-center gap-1 font-bold transition-colors">

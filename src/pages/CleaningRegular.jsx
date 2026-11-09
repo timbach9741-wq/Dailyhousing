@@ -1,9 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function CleaningRegular() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <SEO
+        title="집 정기 청소 구독"
+        description="입주할 때의 깨끗함을 그대로 유지하는 데일리하우징 정기 구독 청소. 구독 전용 혜택과 안심 결제 제공."
+        url="https://데일리하우징.kr/cleaning/regular/"
+        noindex
+      />
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 p-4 sticky top-0 z-50 transition-all">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
           <Link to="/cleaning" className="text-slate-600 hover:text-blue-600 flex items-center gap-1 font-bold transition-colors">

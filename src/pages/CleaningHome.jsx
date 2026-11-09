@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function CleaningHome() {
   const [houseType, setHouseType] = useState('아파트');
@@ -27,6 +28,12 @@ export default function CleaningHome() {
 
   return (
     <div className="min-h-screen bg-white text-slate-800 font-sans">
+      <SEO
+        title="입주청소·새집증후군·가전세척·정기청소"
+        description="데일리하우징 청소 서비스 — 입주청소, 새집증후군 케어, 가전 분해 세척, 정기 구독 청소까지. 1초 견적 확인과 청소 후 카톡 결과 보고서 제공."
+        url="https://데일리하우징.kr/cleaning/"
+        noindex
+      />
       {/* =============================================
           SECTION 1: Hero Banner & 1초 견적기
       ============================================= */}

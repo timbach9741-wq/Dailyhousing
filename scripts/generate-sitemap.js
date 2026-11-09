@@ -43,14 +43,8 @@ const staticPages = [
   '/privacy/',
   '/quality-assurance/',
   '/faq/',
-  '/cleaning/',
-  '/cleaning/move-in/',
-  '/cleaning/sick-building/',
-  '/cleaning/appliance/',
-  '/cleaning/regular/',
-  '/card/ceo/',
-  '/card/director/',
-  '/card/president/',
+  // 청소(/cleaning/*) 페이지는 청소타워(별도 사업, 운영 중단) 콘텐츠 → 사이트맵 제외 + noindex (2026-11-09)
+  // 명함(/card/*) 페이지는 검색 노출 불필요 → 사이트맵 제외 + noindex (2026-11-09)
 ];
 
 async function generateSitemap() {

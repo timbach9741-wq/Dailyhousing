@@ -1,9 +1,16 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import SEO from '../components/SEO';
 
 export default function CleaningMoveIn() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans">
+      <SEO
+        title="프리미엄 입주청소"
+        description="이전 거주자의 흔적까지 지우는 데일리하우징 프리미엄 입주청소. 체계적인 클리닝 프로세스와 투명한 정찰제 가격으로 진행합니다."
+        url="https://데일리하우징.kr/cleaning/move-in/"
+        noindex
+      />
       {/* 1. Header / Navigation */}
       <header className="bg-white/80 backdrop-blur-md border-b border-slate-200 p-4 sticky top-0 z-50 transition-all">
         <div className="max-w-5xl mx-auto flex items-center justify-between">
