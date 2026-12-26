@@ -154,7 +154,7 @@ function Header() {
                     <div className="flex items-center gap-6">
                         <span className="flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-[14px] text-[#d4a853]">call</span>
-                            {contact.phone || '031-409-5556'}
+                            {contact.phone || '010-2246-9509'}
                         </span>
                         <span className="hidden sm:flex items-center gap-1.5">
                             <span className="material-symbols-outlined text-[14px] text-[#d4a853]">schedule</span>

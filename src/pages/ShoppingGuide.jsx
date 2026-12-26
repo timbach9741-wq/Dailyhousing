@@ -82,9 +82,9 @@ export default function ShoppingGuide() {
                     <h3 className="text-xl font-bold mb-3">궁금한 점이 더 있으신가요?</h3>
                     <p className="text-slate-600 mb-6 text-sm">고객센터는 평일 오전 9시부터 오후 6시까지 상담이 가능합니다.</p>
                     <div className="flex flex-wrap justify-center gap-4">
-                        <a href="tel:031-409-5556" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-lg hover:bg-primary/90 transition-all flex items-center gap-2">
+                        <a href="tel:010-2246-9509" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-lg hover:bg-primary/90 transition-all flex items-center gap-2">
                             <span className="material-symbols-outlined text-xl">call</span>
-                            031-409-5556
+                            010-2246-9509
                         </a>
                         <Link to="/consultations/new" className="px-6 py-3 border border-primary text-primary font-bold rounded-lg hover:bg-primary/5 transition-all flex items-center gap-2">
                             <span className="material-symbols-outlined text-xl">chat</span>

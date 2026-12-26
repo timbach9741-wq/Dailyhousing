@@ -91,7 +91,7 @@ export default function Footer() {
                             <div className="flex items-start gap-3">
                                 <span className="material-symbols-outlined text-[20px] text-slate-400 mt-0.5">call</span>
                                 <div>
-                                    <p className="text-[16px] font-bold text-slate-900">{contact.phone || '031-409-5556'}</p>
+                                    <p className="text-[16px] font-bold text-slate-900">{contact.phone || '010-2246-9509'}</p>
                                     <p className="text-[13px] font-normal text-slate-500">{contact.hours || '평일 09:00 – 18:00'}</p>
                                 </div>
                             </div>

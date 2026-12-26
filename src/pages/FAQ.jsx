@@ -12,7 +12,7 @@ const faqs = [
     },
     {
         question: '반품/교환은 어떻게 신청하나요?',
-        answer: '상품 수령 후 7일 이내에 고객센터(031-409-5556) 또는 이메일(timbach@naver.com)로 연락 주시기 바랍니다. 단, 박스를 개봉했거나 낱장으로 분리한 경우, 이미 시공이 시작된 경우에는 반품이 불가합니다.',
+        answer: '상품 수령 후 7일 이내에 고객센터(010-2246-9509) 또는 이메일(timbach@naver.com)로 연락 주시기 바랍니다. 단, 박스를 개봉했거나 낱장으로 분리한 경우, 이미 시공이 시작된 경우에는 반품이 불가합니다.',
     },
     {
         question: '변심으로 인한 반품 시 비용은 어떻게 되나요?',
@@ -102,9 +102,9 @@ export default function FAQ() {
                 <h3 className="text-xl font-bold mb-2">원하시는 답변을 찾지 못하셨나요?</h3>
                 <p className="text-slate-500 text-sm mb-6">고객센터 또는 1:1 온라인 상담으로 문의해 주세요.</p>
                 <div className="flex flex-wrap justify-center gap-4">
-                    <a href="tel:031-409-5556" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2">
+                    <a href="tel:010-2246-9509" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2">
                         <span className="material-symbols-outlined text-xl">call</span>
-                        031-409-5556
+                        010-2246-9509
                     </a>
                     <Link to="/consultations/new" className="px-6 py-3 border border-primary text-primary font-bold rounded-xl hover:bg-primary/5 transition-all flex items-center gap-2">
                         <span className="material-symbols-outlined text-xl">chat</span>

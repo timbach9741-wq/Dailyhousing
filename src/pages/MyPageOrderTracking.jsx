@@ -210,7 +210,7 @@ export default function MyPageOrderTracking() {
                         </button>
                         <button className="text-sm font-bold text-slate-700 dark:text-slate-300 hover:text-primary flex items-center gap-1 transition-colors">
                             <span className="material-symbols-outlined text-lg">phone_in_talk</span>
-                            1588-0000
+                            010-2246-9509
                         </button>
                     </div>
                 </div>

@@ -128,9 +128,9 @@ export default function CommercialLVTGuide() {
                 <h3 className="text-xl font-bold mb-3">지식산업센터·사무실 바닥재, 무료로 상담받아 보세요</h3>
                 <p className="text-slate-600 mb-6 text-sm">현장 실측 후 등급별 정확한 견적을 안내드립니다.</p>
                 <div className="flex flex-wrap justify-center gap-4">
-                    <a href="tel:031-409-5556" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-lg hover:bg-primary/90 transition-all flex items-center gap-2">
+                    <a href="tel:010-2246-9509" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-lg hover:bg-primary/90 transition-all flex items-center gap-2">
                         <span className="material-symbols-outlined text-xl">call</span>
-                        031-409-5556
+                        010-2246-9509
                     </a>
                     <Link to="/consultations/new" className="px-6 py-3 border border-primary text-primary font-bold rounded-lg hover:bg-primary/5 transition-all flex items-center gap-2">
                         <span className="material-symbols-outlined text-xl">chat</span>

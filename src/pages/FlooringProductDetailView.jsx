@@ -467,7 +467,7 @@ export default function FlooringProductDetailView() {
                                     )}
                                     <p className="text-slate-600 text-[12px] mt-1 flex items-center gap-1">
                                         <span className="material-symbols-outlined text-[14px]">call</span>
-                                        재고 문의: 070-4193-1234
+                                        재고 문의: 010-2246-9509
                                     </p>
                                 </div>
                             </div>

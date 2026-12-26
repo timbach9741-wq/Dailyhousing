@@ -39,7 +39,7 @@ const faqs = [
     },
     {
         question: 'AS 접수는 어떻게 하나요?',
-        answer: '고객센터(031-409-5556) 또는 이메일(timbach@naver.com)로 문의 주세요. 제품명, 구매일, 하자 내용을 알려주시면 빠르게 안내드리겠습니다.',
+        answer: '고객센터(010-2246-9509) 또는 이메일(timbach@naver.com)로 문의 주세요. 제품명, 구매일, 하자 내용을 알려주시면 빠르게 안내드리겠습니다.',
     },
 ];
 
@@ -118,9 +118,9 @@ export default function QualityAssurance() {
                     <p className="text-slate-400 text-sm">신속하게 처리해 드리겠습니다. 고객센터로 연락해 주세요.</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
-                    <a href="tel:031-409-5556" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 whitespace-nowrap">
+                    <a href="tel:010-2246-9509" className="px-6 py-3 bg-primary text-slate-900 font-bold rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 whitespace-nowrap">
                         <span className="material-symbols-outlined text-xl">call</span>
-                        031-409-5556
+                        010-2246-9509
                     </a>
                     <Link to="/consultations/new" className="px-6 py-3 bg-white/10 text-white font-bold rounded-xl hover:bg-white/20 transition-all flex items-center gap-2 whitespace-nowrap">
                         <span className="material-symbols-outlined text-xl">chat</span>
