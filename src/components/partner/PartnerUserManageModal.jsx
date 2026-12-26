@@ -3,7 +3,7 @@ import { usePartnerUserStore } from '../../store/usePartnerUserStore';
 
 const PartnerUserManageModal = ({ isOpen, onClose }) => {
     const store = usePartnerUserStore();
-    const { users, removeUser, updatePassword, initPartnerUsers } = store;
+    const { users, error, removeUser, updatePassword, setCanEditInventory, initPartnerUsers } = store;
     
     // 모달이 열릴 때 Firestore에서 사용자 목록을 실시간 구독합니다.
     useEffect(() => {
@@ -55,16 +55,17 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
         }
     };
 
-    const handleUpdatePassword = (userId) => {
+    const handleUpdatePassword = async (uid) => {
         if (!editPassword) return;
-        updatePassword(userId, editPassword);
+        if (!await updatePassword(uid, editPassword)) return;
         setEditingUserId(null);
         setEditPassword('');
+        alert('비밀번호가 변경되었습니다. 해당 계정은 새 비밀번호로 다시 로그인해야 합니다.');
     };
 
-    const handleRemoveUser = (userId) => {
-        if(window.confirm('정말 이 계정을 삭제하시겠습니까?')) {
-            removeUser(userId);
+    const handleRemoveUser = async (uid) => {
+        if (window.confirm('정말 이 계정을 삭제하시겠습니까? 즉시 접근이 차단됩니다.')) {
+            await removeUser(uid);
         }
     };
 
@@ -105,7 +106,7 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
                             />
                             <input
                                 type="text"
-                                placeholder="초기 비밀번호"
+                                placeholder="초기 비밀번호 (8자 이상)"
                                 value={newPassword}
                                 onChange={(e) => setNewPassword(e.target.value)}
                                 className="w-full min-w-0 px-3 py-2.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none"
@@ -126,7 +127,7 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
                             </label>
                             <span className="text-sm font-medium text-gray-700">이 직원에게 <b>재고 수량 변경 및 상태 수정 권한</b>을 부여합니다. (기본값: 조회 전용)</span>
                         </div>
-                        {localError && <p className="text-red-500 text-xs mt-3 font-medium ml-1">{localError}</p>}
+                        {(localError || error) && <p role="alert" className="text-red-500 text-xs mt-3 font-medium ml-1">{localError || error}</p>}
                     </div>
 
                     {/* 계정 목록 테이블 */}
@@ -162,7 +163,7 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
                                                                 type="checkbox" 
                                                                 className="sr-only peer" 
                                                                 checked={user.canEditInventory || false} 
-                                                                onChange={(e) => store.updateUser(user.id, { canEditInventory: e.target.checked })}
+                                                                onChange={(e) => setCanEditInventory(user.uid, e.target.checked)}
                                                             />
                                                             <div className="relative w-8 h-4 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
                                                         </label>
@@ -176,14 +177,14 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
                                                     <div className="flex items-center gap-2">
                                                         <input 
                                                             type="text" 
-                                                            placeholder="새 비밀번호" 
+                                                            placeholder="새 비밀번호 (8자 이상)" 
                                                             value={editPassword}
                                                             onChange={(e) => setEditPassword(e.target.value)}
                                                             className="px-2 py-1.5 border border-gray-300 rounded text-xs w-32 focus:ring-1 focus:ring-blue-500 outline-none"
                                                             autoFocus
                                                         />
                                                         <button 
-                                                            onClick={() => handleUpdatePassword(user.id)}
+                                                            onClick={() => handleUpdatePassword(user.uid)}
                                                             className="text-white bg-green-500 hover:bg-green-600 px-2.5 py-1.5 rounded text-xs font-bold transition-colors"
                                                         >
                                                             저장
@@ -209,7 +210,7 @@ const PartnerUserManageModal = ({ isOpen, onClose }) => {
                                             </td>
                                             <td className="px-4 py-3 text-center">
                                                 <button 
-                                                    onClick={() => handleRemoveUser(user.id)}
+                                                    onClick={() => handleRemoveUser(user.uid)}
                                                     disabled={user.role === 'admin'} // 최고 관리자는 삭제 불가
                                                     className={`p-1.5 rounded-lg transition-colors ${user.role === 'admin' ? 'text-gray-300 cursor-not-allowed' : 'text-red-500 hover:bg-red-50'}`}
                                                     title={user.role === 'admin' ? "최고 관리자는 삭제할 수 없습니다" : "계정 삭제"}

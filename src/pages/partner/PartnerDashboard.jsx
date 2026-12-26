@@ -8,7 +8,7 @@ import PartnerActivityLogModal from '../../components/partner/PartnerActivityLog
 import { usePartnerLogStore } from '../../store/usePartnerLogStore';
 import { auth, db } from '../../lib/firebase';
 import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, onSnapshot } from 'firebase/firestore';
 
 const CATEGORY_COLORS = [
   { hex: 'FFFFF1F2', hexHeader: 'FFFFE4E6', bg: 'bg-red-50', headerBg: 'bg-red-100', border: 'border-red-200', text: 'text-red-800' },
@@ -31,8 +31,8 @@ const PartnerDashboard = () => {
   const isLoaded = useProductStore(state => state.isLoaded);
   
   const [userName, setUserName] = useState(() => localStorage.getItem('partnerUser') || '파트너님');
-  const [partnerRole, setPartnerRole] = useState(() => localStorage.getItem('partnerRole') || 'staff');
-  const [partnerCanEdit, setPartnerCanEdit] = useState(() => localStorage.getItem('partnerCanEdit') === 'true');
+  const [partnerRole, setPartnerRole] = useState('staff');
+  const [partnerCanEdit, setPartnerCanEdit] = useState(false);
   const [isManageModalOpen, setIsManageModalOpen] = useState(false);
   const [isActivityLogModalOpen, setIsActivityLogModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -146,49 +146,45 @@ const PartnerDashboard = () => {
     // 페이지 진입 시 브라우저 탭 타이틀 변경
     document.title = "신일상재 - 스마트 재고관리";
 
-    // Firebase Auth 상태 구독으로 안전한 라우트 보호
-    const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      if (!user || !user.email?.endsWith('@partner.dailyhousing.com')) {
-        // 비정상 접근 시 세션 초기화 후 튕겨내기
-        localStorage.removeItem('partnerUser');
-        localStorage.removeItem('partnerRole');
-        localStorage.removeItem('partnerId');
-        navigate('/shinilsangjae/login', { replace: true });
-      } else {
-        try {
-          // 인증이 성공했다면 DB에서 확실하게 권한 동기화 (경쟁상태 / 캐시 무효화 목적)
-          const vendorId = user.email.split('@')[0];
-          const userDoc = await getDoc(doc(db, 'partner_users', vendorId));
-          
-          if (userDoc.exists()) {
-             const data = userDoc.data();
-             localStorage.setItem('partnerUser', data.name);
-             localStorage.setItem('partnerRole', data.role);
-             localStorage.setItem('partnerId', vendorId);
-             localStorage.setItem('partnerCanEdit', data.role === 'admin' ? 'true' : String(!!data.canEditInventory));
-             
-             setUserName(data.name);
-             setPartnerRole(data.role);
-             setPartnerCanEdit(data.role === 'admin' ? true : !!data.canEditInventory);
-          } else {
-             // 혹시 DB에 없으면 기존 로컬스토리지 값 사용
-             setUserName(localStorage.getItem('partnerUser') || '파트너님');
-             setPartnerRole(localStorage.getItem('partnerRole') || 'staff');
-             setPartnerCanEdit(localStorage.getItem('partnerCanEdit') === 'true');
-          }
-        } catch (error) {
-           console.error("Partner sync error: ", error);
-           setUserName(localStorage.getItem('partnerUser') || '파트너님');
-           setPartnerRole(localStorage.getItem('partnerRole') || 'staff');
-           setPartnerCanEdit(localStorage.getItem('partnerCanEdit') === 'true');
-        }
+    const leave = () => {
+      ['partnerUser', 'partnerRole', 'partnerId', 'partnerCanEdit'].forEach(k => localStorage.removeItem(k));
+      navigate('/shinilsangjae/login', { replace: true });
+    };
 
-        // 정상 로그인 확인 시 상품 초기화
-        initProducts();
+    // 서버의 파트너 목록(partners/{uid})을 실시간 구독 — 권한이 바뀌거나 회수되면 즉시 반영
+    let unsubscribePartner = null;
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      unsubscribePartner?.();
+      unsubscribePartner = null;
+      if (!user) {
+        leave();
+        return;
       }
+      unsubscribePartner = onSnapshot(doc(db, 'partners', user.uid), (snap) => {
+        const partner = snap.exists() ? snap.data() : null;
+        if (!partner?.active) {
+          leave();
+          return;
+        }
+        const canEdit = partner.role === 'admin' || !!partner.canEditInventory;
+        localStorage.setItem('partnerUser', partner.name);
+        localStorage.setItem('partnerRole', partner.role);
+        localStorage.setItem('partnerId', partner.loginId);
+        localStorage.setItem('partnerCanEdit', String(canEdit));
+        setUserName(partner.name);
+        setPartnerRole(partner.role);
+        setPartnerCanEdit(canEdit);
+        initProducts();
+      }, (error) => {
+        console.error('파트너 권한 확인 실패:', error);
+        leave();
+      });
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribePartner?.();
+      unsubscribeAuth();
+    };
   }, [navigate, initProducts]);
 
   // 실시간 동기화: storeProducts가 (Firestore 등에 의해) 변경되면 inventoryList에 반영하되,

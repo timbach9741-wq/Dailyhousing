@@ -11,6 +11,7 @@
     "build:seo": "node setup-env.js && node scripts/generate-sitemap.js && vite build && node prerender.js",
     "deploy:seo": "npm run build:seo && firebase deploy --only hosting",
     "lint": "eslint .",
+    "test:partner": "firebase emulators:exec --only auth,firestore,functions --project demo-dailyhousing \"node --test tests/firestore.rules.test.js tests/partnerAdmin.test.js\"",
     "preview": "vite preview",
     "deploy:hosting": "firebase deploy --only hosting",
     "deploy:backend": "firebase deploy --only firestore,storage",
@@ -35,6 +36,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@firebase/rules-unit-testing": "^5.0.2",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",

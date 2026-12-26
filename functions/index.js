@@ -522,17 +522,8 @@ exports.adminCreateUser = onRequest({ cors: true }, async (req, res) => {
   try {
     const decodedToken = await admin.auth().verifyIdToken(idToken);
     
-    // Firestore에서 관리자 권한 확인 (Custom claim 또는 Firestore 문서 확인)
-    let isAdmin = !!decodedToken.admin;
-    if (!isAdmin) {
-      const db = admin.firestore();
-      const adminDoc = await db.collection('users').doc(decodedToken.uid).get();
-      if (adminDoc.exists && adminDoc.data().role === 'admin') {
-        isAdmin = true;
-      }
-    }
-
-    if (!isAdmin) {
+    // 관리자 권한은 서버만 부여할 수 있는 Custom claim으로만 확인 (users 문서의 role은 신뢰하지 않음)
+    if (decodedToken.admin !== true) {
       return res.status(403).json({ success: false, error: '관리자 권한이 없습니다.' });
     }
 
@@ -581,5 +572,96 @@ exports.adminCreateUser = onRequest({ cors: true }, async (req, res) => {
       return res.status(400).json({ success: false, error: '이미 사용 중인 이메일입니다.' });
     }
     return res.status(500).json({ success: false, error: error.message });
+  }
+});
+
+// ============================================================================
+// 파트너(신일상재) 계정 관리 - 권한 목록 partners/{uid}는 이 함수만 수정한다
+// ============================================================================
+const PARTNER_EMAIL_DOMAIN = 'partner.dailyhousing.com';
+
+exports.partnerAdmin = onRequest({ cors: true }, async (req, res) => {
+  const fail = (status, error) => res.status(status).json({ success: false, error });
+  if (req.method !== 'POST') return fail(405, 'Method Not Allowed');
+
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return fail(401, '로그인이 필요합니다.');
+
+  let caller;
+  try {
+    caller = await admin.auth().verifyIdToken(authHeader.slice(7), true);
+  } catch (error) {
+    logger.warn('partnerAdmin 토큰 검증 실패:', error.code);
+    return fail(401, '로그인이 만료되었습니다. 다시 로그인해주세요.');
+  }
+
+  try {
+    const partners = admin.firestore().collection('partners');
+
+    // 호출 권한: 홈페이지 관리자(custom claim) 또는 활성 상태의 파트너 최고관리자
+    const isSiteAdmin = caller.admin === true;
+    if (!isSiteAdmin) {
+      const me = await partners.doc(caller.uid).get();
+      if (!me.exists || me.data().active !== true || me.data().role !== 'admin') {
+        return fail(403, '권한이 없습니다.');
+      }
+    }
+
+    const { action, uid, password, canEditInventory } = req.body || {};
+    const now = new Date().toISOString();
+    const validPassword = typeof password === 'string' && password.length >= 8 && password.length <= 128;
+
+    if (action === 'create') {
+      const loginId = String(req.body.loginId || '').trim().toLowerCase();
+      const name = String(req.body.name || '').trim();
+      if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(loginId)) return fail(400, '아이디는 영문 소문자와 숫자 2~30자로 입력해주세요.');
+      if (!name || name.length > 50) return fail(400, '이름을 1~50자로 입력해주세요.');
+      if (!validPassword) return fail(400, '비밀번호는 8자 이상이어야 합니다.');
+
+      const user = await admin.auth().createUser({ email: `${loginId}@${PARTNER_EMAIL_DOMAIN}`, password, displayName: name });
+      try {
+        await partners.doc(user.uid).create({
+          loginId, name, role: 'staff', active: true,
+          canEditInventory: canEditInventory === true, createdAt: now, createdBy: caller.uid
+        });
+      } catch (error) {
+        await admin.auth().deleteUser(user.uid); // 권한 없는 계정만 남지 않도록 되돌림
+        throw error;
+      }
+      logger.info('파트너 계정 생성', { by: caller.uid, uid: user.uid });
+      return res.status(200).json({ success: true, uid: user.uid });
+    }
+
+    // 이하 기존 파트너 대상 작업
+    if (typeof uid !== 'string' || !uid || uid.includes('/')) return fail(400, '대상 계정이 올바르지 않습니다.');
+    const ref = partners.doc(uid);
+    const target = await ref.get();
+    if (!target.exists) return fail(404, '파트너 목록에 없는 계정입니다.');
+    const targetIsAdmin = target.data().role === 'admin';
+
+    if (action === 'setCanEdit') {
+      if (typeof canEditInventory !== 'boolean') return fail(400, '권한 값이 올바르지 않습니다.');
+      if (targetIsAdmin) return fail(400, '최고관리자의 권한은 변경할 수 없습니다.');
+      await ref.update({ canEditInventory, updatedAt: now, updatedBy: caller.uid });
+    } else if (action === 'resetPassword') {
+      if (!validPassword) return fail(400, '비밀번호는 8자 이상이어야 합니다.');
+      if (targetIsAdmin && uid !== caller.uid && !isSiteAdmin) return fail(403, '다른 최고관리자의 비밀번호는 변경할 수 없습니다.');
+      await admin.auth().updateUser(uid, { password });
+    } else if (action === 'remove') {
+      if (targetIsAdmin) return fail(400, '최고관리자는 삭제할 수 없습니다.');
+      await ref.delete(); // 목록에서 먼저 빼서 접근을 즉시 차단
+      await admin.auth().deleteUser(uid).catch((error) => {
+        if (error.code !== 'auth/user-not-found') throw error;
+      });
+    } else {
+      return fail(400, '지원하지 않는 작업입니다.');
+    }
+
+    logger.info('파트너 계정 변경', { by: caller.uid, uid, action });
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    if (error.code === 'auth/email-already-exists') return fail(400, '이미 존재하는 아이디입니다.');
+    logger.error('partnerAdmin 에러:', error.message);
+    return fail(500, '서버 처리 중 오류가 발생했습니다.');
   }
 });

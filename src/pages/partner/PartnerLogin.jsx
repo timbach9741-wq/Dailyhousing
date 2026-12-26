@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
-import { auth, db } from '../../lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { signInWithEmailAndPassword, onAuthStateChanged } from 'firebase/auth';
+import { auth } from '../../lib/firebase';
+import { fetchPartner } from '../../store/usePartnerUserStore';
 import { usePartnerLogStore } from '../../store/usePartnerLogStore';
 
 const PartnerLogin = () => {
@@ -16,10 +16,13 @@ const PartnerLogin = () => {
     // 페이지 진입 시 브라우저 탭 타이틀 변경
     document.title = "신일상재 - 스마트 재고관리 로그인";
 
-    // onAuthStateChanged를 활용해 이미 로그인된 파트너 계정인지 확인
+    // 이미 로그인된 계정이 서버의 파트너 목록에 있는지 확인
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-        if (user && user.email?.endsWith('@partner.dailyhousing.com')) {
-            navigate('/shinilsangjae/dashboard');
+        if (!user) return;
+        try {
+            if (await fetchPartner(user.uid)) navigate('/shinilsangjae/dashboard');
+        } catch (error) {
+            console.error('파트너 권한 확인 실패:', error);
         }
     });
     return () => unsubscribe();
@@ -36,90 +39,36 @@ const PartnerLogin = () => {
     setErrorMsg('');
 
     // 파트너 전용(가상) 이메일 조합
-    const partnerEmail = `${vendorId}@partner.dailyhousing.com`;
+    const partnerEmail = `${vendorId.trim()}@partner.dailyhousing.com`;
 
     try {
-        // Firebase Auth 로그인 시도
-        await signInWithEmailAndPassword(auth, partnerEmail, password);
-        
-        // 로그인 성공 시 Firestore 파트너 유저 정보 조회
-        const userDocRef = doc(db, 'partner_users', vendorId);
-        const userDocSnap = await getDoc(userDocRef);
-        
-        if (userDocSnap.exists()) {
-            const userData = userDocSnap.data();
-            localStorage.setItem('partnerUser', userData.name);
-            localStorage.setItem('partnerRole', userData.role);
-            localStorage.setItem('partnerId', vendorId);
-            localStorage.setItem('partnerCanEdit', userData.role === 'admin' ? 'true' : String(!!userData.canEditInventory));
-            
-            // 로그인 완료 활동 로그 추가
-            usePartnerLogStore.getState().addLog({
-                actionType: 'LOGIN',
-                userId: vendorId,
-                userName: userData.name,
-                details: '시스템에 로그인했습니다.'
-            });
+        const { user } = await signInWithEmailAndPassword(auth, partnerEmail, password);
+        const partner = await fetchPartner(user.uid);
 
-            setIsLoading(false);
-            navigate('/shinilsangjae/dashboard');
-        } else {
-            // DB에는 없는데 Auth에만 있는 경우 (이전 권한 에러 등으로 DB생성이 누락된 경우 복구)
-            if (vendorId === 'admin1' || vendorId === 'admin2') {
-                await setDoc(userDocRef, {
-                    name: vendorId === 'admin1' ? '관리자 1' : '관리자 2',
-                    role: 'admin',
-                    createdAt: new Date().toISOString()
-                });
-                localStorage.setItem('partnerUser', vendorId === 'admin1' ? '관리자 1' : '관리자 2');
-                localStorage.setItem('partnerRole', 'admin');
-                localStorage.setItem('partnerId', vendorId);
-                localStorage.setItem('partnerCanEdit', 'true');
-                
-                setIsLoading(false);
-                navigate('/shinilsangjae/dashboard');
-            } else {
-                setErrorMsg('권한이 없는 계정입니다. 관리자에게 문의하세요.');
-                await auth.signOut();
-                setIsLoading(false);
-            }
+        if (!partner) {
+            await auth.signOut();
+            setErrorMsg('권한이 없는 계정입니다. 관리자에게 문의하세요.');
+            return;
         }
-        
+
+        usePartnerLogStore.getState().addLog({
+            actionType: 'LOGIN',
+            userId: partner.loginId,
+            userName: partner.name,
+            details: '시스템에 로그인했습니다.'
+        });
+        navigate('/shinilsangjae/dashboard');
     } catch (error) {
-        // 계정이 없어서 실패한 경우 (또는 비밀번호 불일치)
-        if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found') {
-            // [초기 셋팅용] admin1, admin2 강제 자동 생성 로직
-            if ((vendorId === 'admin1' && password === 'admin1') || 
-                (vendorId === 'admin2' && password === 'admin2')) {
-                try {
-                    await createUserWithEmailAndPassword(auth, partnerEmail, password);
-                    await setDoc(doc(db, 'partner_users', vendorId), {
-                        name: vendorId === 'admin1' ? '관리자 1' : '관리자 2',
-                        role: 'admin',
-                        createdAt: new Date().toISOString()
-                    });
-                    
-                    localStorage.setItem('partnerUser', vendorId === 'admin1' ? '관리자 1' : '관리자 2');
-                    localStorage.setItem('partnerRole', 'admin');
-                    localStorage.setItem('partnerId', vendorId);
-                    localStorage.setItem('partnerCanEdit', 'true');
-                    
-                    setIsLoading(false);
-                    navigate('/shinilsangjae/dashboard');
-                } catch (createError) {
-                    console.error("Firebase 초기 계정 생성 실패:", createError);
-                    setErrorMsg('초기 관리자 계정 생성 중 오류가 발생했습니다.');
-                    setIsLoading(false);
-                }
-            } else {
-                 setErrorMsg('아이디 또는 비밀번호가 올바르지 않습니다.');
-                 setIsLoading(false);
-            }
+        if (['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password', 'auth/invalid-email'].includes(error.code)) {
+            setErrorMsg('아이디 또는 비밀번호가 올바르지 않습니다.');
+        } else if (error.code === 'auth/too-many-requests') {
+            setErrorMsg('로그인 시도가 너무 많습니다. 잠시 후 다시 시도해주세요.');
         } else {
-            console.error("Firebase 로그인 실패:", error);
+            console.error('파트너 로그인 실패:', error);
             setErrorMsg('인증 중 문제가 발생했습니다. 네트워크를 확인하세요.');
-            setIsLoading(false);
         }
+    } finally {
+        setIsLoading(false);
     }
   };
 
