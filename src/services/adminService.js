@@ -1,5 +1,5 @@
 import { db } from '../lib/firebase';
-import { doc, getDoc, setDoc, updateDoc, collection, getDocs, query, orderBy } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, collection, getDocsFromServer, query, orderBy } from 'firebase/firestore';
 import ExcelJS from 'exceljs';
 
 /**
@@ -83,7 +83,7 @@ export async function handleMiraeHousingOrder({ data }) {
  */
 export const getAdminStats = async () => {
     try {
-        const snap = await getDocs(query(collection(db, 'orders'), orderBy('date', 'desc')));
+        const snap = await getDocsFromServer(query(collection(db, 'orders'), orderBy('date', 'desc')));
         const orders = snap.docs.map(d => d.data());
 
         const totalOrders = orders.length;
@@ -104,7 +104,8 @@ export const getAdminStats = async () => {
         // Firestore 실패 시 기본값 반환
         return {
             totalOrders: 0, pendingOrders: 0, completedOrders: 0, totalRevenue: 0,
-            recentActivity: [{ id: 1, type: 'info', message: 'Firestore 연결을 확인해 주세요.', time: '' }]
+            error: error?.code || 'unknown',
+            recentActivity: [{ id: 1, type: 'info', message: '주문 데이터를 불러오지 못했습니다.', time: '' }]
         };
     }
 };

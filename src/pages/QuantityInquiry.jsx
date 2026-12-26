@@ -9,6 +9,7 @@ export default function QuantityInquiry() {
     const { addToast } = useToastStore();
     const navigate = useNavigate();
 
+    const [submitting, setSubmitting] = useState(false);
     const [isPostcodeOpen, setIsPostcodeOpen] = useState(false);
     const [addressObj, setAddressObj] = useState({ zonecode: '', address: '' });
 
@@ -29,7 +30,7 @@ export default function QuantityInquiry() {
         setIsPostcodeOpen(false);
     };
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
 
@@ -44,7 +45,14 @@ export default function QuantityInquiry() {
         }
 
         // Tag this specifically as a quantity inquiry
-        addConsultation({ ...data, type: 'quantity_inquiry' });
+        if (submitting) return;
+        setSubmitting(true);
+        const saved = await addConsultation({ ...data, type: 'quantity_inquiry' });
+        setSubmitting(false);
+        if (!saved) {
+            addToast('접수 중 문제가 발생했습니다. 잠시 후 다시 시도하시거나 010-2246-9509로 전화해 주세요.', 'error', 8000);
+            return;
+        }
         addToast('현장 물량문의가 접수되었습니다. 담당자가 곧 연락드리겠습니다.');
         navigate('/');
     };
@@ -181,8 +189,8 @@ export default function QuantityInquiry() {
                                     </button>
                                 </div>
 
-                                <button className="w-full py-5 bg-slate-900 text-white font-bold text-[18px] rounded-2xl transition-all hover:bg-[#d4a853] hover:shadow-xl hover:shadow-[#d4a853]/20 hover:-translate-y-1 active:translate-y-0" type="submit">
-                                    물량 및 견적 문의하기
+                                <button className="w-full py-5 bg-slate-900 text-white font-bold text-[18px] rounded-2xl transition-all hover:bg-[#d4a853] hover:shadow-xl hover:shadow-[#d4a853]/20 hover:-translate-y-1 active:translate-y-0 disabled:opacity-60 disabled:pointer-events-none" type="submit" disabled={submitting}>
+                                    {submitting ? '접수 중...' : '물량 및 견적 문의하기'}
                                 </button>
                             </form>
                         </div>

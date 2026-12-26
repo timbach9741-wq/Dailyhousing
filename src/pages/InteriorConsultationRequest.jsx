@@ -10,6 +10,7 @@ export default function InteriorConsultationRequest() {
     const { addToast } = useToastStore();
     const navigate = useNavigate();
 
+    const [submitting, setSubmitting] = useState(false);
     const [isPostcodeOpen, setIsPostcodeOpen] = useState(false);
     const [addressObj, setAddressObj] = useState({ zonecode: '', address: '' });
 
@@ -44,7 +45,14 @@ export default function InteriorConsultationRequest() {
             return;
         }
 
-        await addConsultation(data);
+        if (submitting) return;
+        setSubmitting(true);
+        const saved = await addConsultation(data);
+        setSubmitting(false);
+        if (!saved) {
+            addToast('접수 중 문제가 발생했습니다. 잠시 후 다시 시도하시거나 010-2246-9509로 전화해 주세요.', 'error', 8000);
+            return;
+        }
         addToast('상담 신청이 완료되었습니다. 담당자가 곧 연락드리겠습니다.');
         navigate('/');
     };
@@ -198,8 +206,8 @@ export default function InteriorConsultationRequest() {
                                         <button className="text-xs text-slate-400 underline underline-offset-2 hover:text-primary" type="button">전문보기</button>
                                     </div>
                                 </div>
-                                <button className="w-full py-5 bg-primary text-slate-900 font-black text-xl rounded-2xl transition-all hover:shadow-2xl hover:shadow-primary/30 hover:-translate-y-1 active:translate-y-0" type="submit">
-                                    상담 신청 완료하기
+                                <button className="w-full py-5 bg-primary text-slate-900 font-black text-xl rounded-2xl transition-all hover:shadow-2xl hover:shadow-primary/30 hover:-translate-y-1 active:translate-y-0 disabled:opacity-60 disabled:pointer-events-none" type="submit" disabled={submitting}>
+                                    {submitting ? '접수 중...' : '상담 신청 완료하기'}
                                 </button>
                             </form>
                         </div>

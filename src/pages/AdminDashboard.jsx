@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { handleMiraeHousingOrder, getAdminStats, saveOrder, getHomepageContent, updateSiteContent } from '../services/adminService';
 import { downloadPurchaseOrder } from '../services/excelService';
-import { resetPassword } from '../services/authService';
+import { resetPassword, logout } from '../services/authService';
 import { useAuthStore } from '../store/useAuthStore';
 import { useToastStore } from '../store/useToastStore';
 import { useProductStore } from '../store/useProductStore';
@@ -18,6 +18,30 @@ import DaumPostcode from 'react-daum-postcode';
 import PurchaseOrderForm from '../components/PurchaseOrderForm';
 import ExternalOrderSchedule from '../components/admin/ExternalOrderSchedule';
 import * as XLSX from 'xlsx';
+
+/* ── 조회 실패 안내 (0건과 구분) ── */
+const LoadErrorNotice = ({ code, target }) => {
+    const isAuthError = code === 'permission-denied' || code === 'unauthenticated';
+    return (
+        <div role="alert" className="mb-6 rounded-2xl border border-red-500/40 bg-red-500/10 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+                <p className="text-red-300 font-bold">{target} 조회에 실패했습니다.</p>
+                <p className="text-slate-300 text-sm mt-1">
+                    {isAuthError
+                        ? '로그인이 만료되었거나 관리자 권한이 없습니다. 다시 로그인해 주세요.'
+                        : '인터넷 연결을 확인한 뒤 새로고침해 주세요.'}
+                    <span className="text-slate-500"> (오류 코드: {code})</span>
+                </p>
+            </div>
+            <button
+                onClick={isAuthError ? logout : () => window.location.reload()}
+                className="shrink-0 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold transition-all"
+            >
+                {isAuthError ? '다시 로그인' : '새로고침'}
+            </button>
+        </div>
+    );
+};
 
 /* ── 날짜 헬퍼 ── */
 const startOfDay = (d) => { const c = new Date(d); c.setHours(0,0,0,0); return c; };
@@ -360,7 +384,7 @@ const AdminDashboard = () => {
     const [expandedCustomer, setExpandedCustomer] = useState({}); // { email: true/false }
 
     // 상담 관리 상태
-    const { consultations, fetchConsultations } = useConsultationStore();
+    const { consultations, fetchConsultations, fetchError: consultError } = useConsultationStore();
     const [consultFilter, setConsultFilter] = useState('all');
     const [consultSearch, setConsultSearch] = useState('');
 
@@ -1282,6 +1306,8 @@ const AdminDashboard = () => {
                     ))}
                 </div>
             </header>
+
+            {stats.error && <LoadErrorNotice code={stats.error} target="주문 데이터" />}
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 md:mb-12">
@@ -3184,7 +3210,7 @@ const AdminDashboard = () => {
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                             <div>
                                 <h2 className="text-2xl font-bold text-white">상담·문의 관리</h2>
-                                <p className="text-slate-400 text-sm mt-1">총 {consultations.length}건의 상담 신청</p>
+                                <p className="text-slate-400 text-sm mt-1">{consultError ? '목록을 새로 불러오지 못했습니다' : `총 ${consultations.length}건의 상담 신청`}</p>
                             </div>
                             <div className="flex items-center gap-3 flex-wrap">
                                 <div className="flex gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
@@ -3203,7 +3229,9 @@ const AdminDashboard = () => {
                             </div>
                         </div>
 
-                        {filtered.length === 0 ? (
+                        {consultError && <LoadErrorNotice code={consultError} target="상담 목록" />}
+
+                        {consultError && consultations.length === 0 ? null : filtered.length === 0 ? (
                             <div className="rounded-3xl border border-white/10 bg-white/5 p-16 text-center text-slate-500">
                                 접수된 상담 신청이 없습니다.
                             </div>
@@ -3350,7 +3378,7 @@ const AdminDashboard = () => {
                                 { text: '정품 보증 & A/S 지원', sub: 'LX Z:IN 공식 품질 보증' },
                             ]
                         };
-                        const defaultContact = { phone: '031-409-5556', email: 'timbach@naver.com', address: '경기도 안산시 상록구 장화3길 35', hours: '평일 09:00 – 18:00' };
+                        const defaultContact = { phone: '010-2246-9509', email: 'timbach@naver.com', address: '경기도 안산시 상록구 장화3길 35', hours: '평일 09:00 – 18:00' };
 
                         const strengths = cmsContent?.strengths?.length > 0 ? cmsContent.strengths : defaultStrengths;
                         const b2b = cmsContent?.b2b || defaultB2b;
@@ -3458,7 +3486,7 @@ const AdminDashboard = () => {
                                         <SaveBtn onClick={() => handleCmsUpdate('contact', contact)} />
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                                        <div><label className={labelCls}>전화번호</label><input className={inputCls} placeholder="031-409-5556" value={contact.phone || ''} onChange={e => setCmsContent({ ...cmsContent, contact: { ...contact, phone: e.target.value } })} /></div>
+                                        <div><label className={labelCls}>전화번호</label><input className={inputCls} placeholder="010-2246-9509" value={contact.phone || ''} onChange={e => setCmsContent({ ...cmsContent, contact: { ...contact, phone: e.target.value } })} /></div>
                                         <div><label className={labelCls}>이메일</label><input className={inputCls} placeholder="contact@..." value={contact.email || ''} onChange={e => setCmsContent({ ...cmsContent, contact: { ...contact, email: e.target.value } })} /></div>
                                         <div><label className={labelCls}>영업시간</label><input className={inputCls} placeholder="평일 09:00 – 18:00" value={contact.hours || ''} onChange={e => setCmsContent({ ...cmsContent, contact: { ...contact, hours: e.target.value } })} /></div>
                                         <div><label className={labelCls}>주소</label><input className={inputCls} placeholder="서울특별시..." value={contact.address || ''} onChange={e => setCmsContent({ ...cmsContent, contact: { ...contact, address: e.target.value } })} /></div>

@@ -56,6 +56,7 @@ export default function LocalFlooringSEO() {
     }, [regionKey]);
 
     // 상담 신청 처리
+    const [submitting, setSubmitting] = useState(false);
     const [formData, setFormData] = useState({
         name: '',
         phone: '',
@@ -77,13 +78,16 @@ export default function LocalFlooringSEO() {
             details: `[지역 SEO 신청] ${regionName} 바닥재 견적 요청. 추가 요구사항: ${formData.details}`,
         };
 
-        try {
-            await addConsultation(submissionData);
-            addToast(`${regionName} 지역 무료 견적 상담 신청이 완료되었습니다!`);
-            setFormData({ name: '', phone: '', details: '', privacy: false });
-        } catch (err) {
-            addToast('오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+        if (submitting) return;
+        setSubmitting(true);
+        const saved = await addConsultation(submissionData);
+        setSubmitting(false);
+        if (!saved) {
+            addToast('접수 중 문제가 발생했습니다. 잠시 후 다시 시도하시거나 010-2246-9509로 전화해 주세요.', 'error', 8000);
+            return;
         }
+        addToast(`${regionName} 지역 무료 견적 상담 신청이 완료되었습니다!`);
+        setFormData({ name: '', phone: '', details: '', privacy: false });
     };
 
     return (
@@ -301,8 +305,8 @@ export default function LocalFlooringSEO() {
                                 </div>
                             </div>
 
-                            <button type="submit" className="w-full py-5 bg-[#d4a853] text-slate-950 font-black text-lg rounded-2xl shadow-xl shadow-[#d4a853]/20 hover:bg-[#b8923e] transition-all">
-                                무료 상담 및 현장 실측 신청 완료
+                            <button type="submit" disabled={submitting} className="w-full py-5 bg-[#d4a853] text-slate-950 font-black text-lg rounded-2xl shadow-xl shadow-[#d4a853]/20 hover:bg-[#b8923e] transition-all disabled:opacity-60 disabled:pointer-events-none">
+                                {submitting ? '접수 중...' : '무료 상담 및 현장 실측 신청 완료'}
                             </button>
                         </form>
                     </div>

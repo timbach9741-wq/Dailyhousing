@@ -10,6 +10,7 @@ import { auth, db } from "../lib/firebase";
 import { doc, getDoc, setDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { useAuthStore } from "../store/useAuthStore";
 import { useCartStore } from "../store/useCartStore";
+import { useToastStore } from "../store/useToastStore";
 import { recordSignupToSheets } from './googleSheetsService';
 import { notifyAdminLogin } from './adminActivityService';
 
@@ -31,6 +32,9 @@ const setLocalSession = (user) => localStorage.setItem(LOCAL_SESSION_KEY, JSON.s
 export const initAuthListener = () => {
     const setUser = useAuthStore.getState().setUser;
     const setLoading = useAuthStore.getState().setLoading;
+
+    // 이전 방문 때 저장된 로그인 정보로 관리자 화면이 먼저 열리지 않도록, 인증 확인이 끝날 때까지 대기
+    setLoading(true);
 
     // 1. 먼저 파이어베이스 리스너 시도
     onAuthStateChanged(auth, async (user) => {
@@ -64,7 +68,14 @@ export const initAuthListener = () => {
         } else {
             // 파이어베이스 세션이 없으면 로컬 세션 확인
             const localUser = getLocalSession();
-            if (localUser) {
+            if (localUser?.role === 'admin') {
+                // 관리자는 Firebase 로그인이 없으면 Firestore 조회가 모두 거부되므로 로컬 세션을 인정하지 않음
+                localStorage.removeItem(LOCAL_SESSION_KEY);
+                setUser(null);
+                if (window.location.pathname.startsWith('/admin')) {
+                    useToastStore.getState().addToast('관리자 로그인이 만료되었습니다. 다시 로그인해 주세요.', 'error', 6000);
+                }
+            } else if (localUser) {
                 setUser(localUser);
             } else {
                 setUser(null);
