@@ -5,25 +5,14 @@ import SEO from '../components/SEO';
 import { Phone, Mail, Building, MapPin, ExternalLink, Download, Share2 } from 'lucide-react';
 
 const MobileBusinessCard = () => {
-  // URL 파라미터에서 userId를 가져옵니다. 기본값은 'ceo'로 설정합니다.
-  const { userId = 'ceo' } = useParams();
+  // URL 파라미터에서 userId를 가져옵니다. 기본값은 'director'로 설정합니다.
+  const { userId = 'director' } = useParams();
 
   // 데일리하우징 운영 도메인 (데일리하우징.kr)
   const DOMAIN = 'https://xn--2n1b71jv6ljxa69ffzy.kr';
 
   // 명함 데이터를 매핑하는 객체
   const profiles = {
-    ceo: {
-      name: "이광연",
-      title: "대표이사",
-      company: "데일리하우징",
-      phone: "010-7590-5522",
-      officePhone: "010-2246-9509",
-      email: "dailyhousing76@gmail.com",
-      address: "경기도 안산시 상록구 용신로 258",
-      website: DOMAIN, 
-      cardUrl: `${DOMAIN}/card/ceo` 
-    },
     director: {
       name: "이홍석",
       title: "대표이사", 
@@ -48,9 +37,9 @@ const MobileBusinessCard = () => {
 
   const profile = profiles[userId];
 
-  // 만약 URL 파라미터가 유효하지 않으면 기본 ceo 명함으로 리다이렉트
+  // 만약 URL 파라미터가 유효하지 않으면 기본 director 명함으로 리다이렉트
   if (!profile) {
-    return <Navigate to="/card/ceo" replace />;
+    return <Navigate to="/card/director" replace />;
   }
 
   // vCard 자동 생성 및 다운로드 로직
